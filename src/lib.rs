@@ -5,16 +5,16 @@ use hyper::service::service_fn_ok;
  use hyper::rt::Future;
 
 fn http_query_file(http_file_path_original: String, http_root_dir: &str) -> (Vec<u8>, u16) {
-	// Remove leading "/" from query so it doesn't use the machine's root directory
-	let mut http_file_path = http_file_path_original.clone();
-	if http_file_path_original.chars().nth(0) == Some('/') {
+	let http_file_path = http_file_path_original.clone();
+	/*if http_file_path_original.chars().nth(0) == Some('/') {
+		// Remove leading "/" from query so it doesn't use the machine's root directory
 		// https://stackoverflow.com/questions/65976432/how-to-remove-first-and-last-character-of-a-string-in-rust
 		let mut chars = http_file_path.chars();
 		chars.next();
 		http_file_path = chars.as_str().to_owned();
-	}
+	}*/
 	let mut file_path = http_root_dir.to_owned() + &http_file_path;
-	let not_found_error: String = format!("Not found: {}", &file_path);
+	let not_found_error: String = format!("Not found: {}, HTTP Request path: {}", &file_path, &http_file_path_original);
 	if path::Path::new(&file_path).exists() {
 		// https://www.dotnetperls.com/read-bytes-rust
 		if path::Path::new(&file_path).is_dir() {

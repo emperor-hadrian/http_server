@@ -31,7 +31,11 @@ fn parse_arguments() -> (String, u16, String) {
 
 fn main() {
     let (ip, port, http_root_dir) = parse_arguments();
-    println!("Starting HTTP Server at \"{}\" (relative) on ip:port {}:{}", &http_root_dir, &ip, port);
+    // HTTP Dir warning
+    if http_root_dir.len() == 0 {
+        println!("WARNING: HTTP Root Dir is an ampty string meaning this webserver will use the machine's filesystem root")
+    }
+    println!("Starting HTTP Server at \"{}\" on ip:port {}:{}", &http_root_dir, &ip, port);
     spawn_server(&ip, port, &http_root_dir);
     loop {
         sleep(Duration::from_secs(1));
