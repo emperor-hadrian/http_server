@@ -1,12 +1,11 @@
 // Takes command line arguments to configure IP address and port
 use std::{env, thread::sleep, time::Duration};
-use local_ip_address::local_ip;
 use http_server::spawn_server;
 
 // Returns: 
 fn parse_arguments() -> (String, u16, String) {
     let mut port: u16 = 80;
-    let mut ip: String = local_ip().unwrap().to_string();
+    let mut ip: String = "127.0.0.1".to_owned();
     let mut http_root_dir: String = "".to_owned();
     let args: Vec<String> = env::args().collect();
     for arg in &args {
