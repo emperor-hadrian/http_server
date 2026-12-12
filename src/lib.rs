@@ -1,8 +1,8 @@
 //HTTP server: https://dzone.com/articles/from-go-to-rust-with-an-http-server
-use std::{io, io::Read, path, thread, fs};
+use std::{io, io::Read, path, thread, fs, process::{Command, Stdio}, net::{SocketAddr, SocketAddrV4, Ipv4Addr}};
 use hyper::{body::Body, Response, Server, Method, StatusCode};
 use hyper::service::service_fn_ok;
- use hyper::rt::Future;
+use hyper::rt::Future;
 
 fn http_query_file(http_file_path_original: String, http_root_dir: &str) -> (Vec<u8>, u16) {
 	let http_file_path = http_file_path_original.clone();
@@ -20,6 +20,9 @@ fn http_query_file(http_file_path_original: String, http_root_dir: &str) -> (Vec
 		if path::Path::new(&file_path).is_dir() {
 			file_path.push_str("/index.html");
 		}
+		if file_path.ends_with(".cgi") {
+			return call_cgi(&file_path);
+		}
 		let f = match fs::File::open(&file_path) {
 			Ok(f) => f,
 			Err(_) => {
@@ -34,6 +37,26 @@ fn http_query_file(http_file_path_original: String, http_root_dir: &str) -> (Vec
 	}
 	else {
 		(not_found_error.as_bytes().to_vec(), 404)
+	}
+}
+
+// Common Gateway Interface (CGI) calling
+fn call_cgi(file_path: &str) -> (Vec<u8>, u16) {
+	// TODO Request headers & body
+	let command_str = format!("sh {}", file_path);
+    let run_cgi = Command::new("sh").arg(&file_path).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn();
+	match run_cgi {
+		Ok(child) => match child.wait_with_output() {
+			Ok(output) => match output.status.success() {
+				true => (output.stdout, 200),
+				false => {
+					let total = output.stdout.into_iter().chain(output.stderr.into_iter()).collect::<Vec<u8>>();
+					(total, 500)
+				}
+			},
+			Err(e) => (format!("Command run error: {}", e.to_string()).as_bytes().to_vec(), 500)
+		},
+		Err(e) => (format!("Command \"{}\" spawn error: {}", &command_str, e.to_string()).as_bytes().to_vec(), 500)
 	}
 }
 
@@ -59,7 +82,8 @@ pub fn spawn_server(ip_address: &str, port: u16, http_root_dir: &str) -> thread:
 			}
 		})
 	};
-	let addr = format!("{}:{}", ip_address, port).parse().unwrap();
+	let ip_bytes: Vec<u8> = ip_address.split(".").map(|s| s.parse::<u8>().unwrap()).collect();
+	let addr: SocketAddr = SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::new(ip_bytes[0], ip_bytes[1], ip_bytes[2], ip_bytes[3]), port));
 	let server = Server::bind(&addr).serve(router);
 	thread::spawn(
 		|| hyper::rt::run(
